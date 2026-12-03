@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-03
+
+### Changed
+
+- Update pnpm, Electron, TanStack Query, React Flow, Vite, and Vitest with V8 coverage. Update React Router to `7.18.7`, Lucide to `1.85.0`, and Recharts to `3.11.3`.
+- Update the desktop compatibility package to minimatch `11.0.10`.
+- Update the Go MCP SDK to `1.9.0` and Kubernetes client libraries to `0.37.3`, and refresh the Kubernetes OpenAPI dependency.
+- Update the Go toolchain to `1.27.4`. Install Chromium and its system dependencies directly on the browser CI runner, and bound the Linux desktop dependency installation to five minutes.
+
 ## [1.3.1] - 2026-11-23
 
 ### Added
