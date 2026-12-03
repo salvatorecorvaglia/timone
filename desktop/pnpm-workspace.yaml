@@ -6,4 +6,6 @@ minimumReleaseAgeExclude:
 # Modern callers use named exports; legacy callers need a callable CJS export.
 overrides:
   'minimatch@<9': 'file:compat/minimatch'
-  'minimatch@>=9 <11.0.1': '11.0.1'
+  'minimatch@>=9 <11.0.10': '11.0.10'
+  'cross-spawn@>=7 <7.1.0': '7.1.0'
+  'tar@>=7 <8.0.2': '8.0.2'
