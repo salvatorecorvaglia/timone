@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -301,5 +302,26 @@ func TestFocusedReviewAndDriftRoutesRequireAuthenticationAndValidateInputs(t *te
 		if w := perform(h, "GET", path, "", token); w.Code != 400 {
 			t.Fatal(path, w.Code, w.Body.String())
 		}
+	}
+}
+
+type failedFlushWriter struct{ *streamWriter }
+
+func (w failedFlushWriter) FlushError() error { return io.ErrClosedPipe }
+
+func TestSSEReleasesSubscriptionAfterFlushFailure(t *testing.T) {
+	h, broker := handler("")
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	request := httptest.NewRequest("GET", "http://127.0.0.1:8080/api/v1/stream", nil).WithContext(ctx)
+	writer := failedFlushWriter{&streamWriter{header: make(http.Header), writes: make(chan string, 1)}}
+	h.ServeHTTP(writer, request)
+	if ctx.Err() != nil {
+		t.Fatal("stream waited for cancellation after a failed flush")
+	}
+	broker.mu.Lock()
+	defer broker.mu.Unlock()
+	if len(broker.subs) != 0 {
+		t.Fatal("failed stream retained its subscription")
 	}
 }

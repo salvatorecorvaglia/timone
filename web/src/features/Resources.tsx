@@ -8,13 +8,14 @@ import {
   ListFilter,
   Search,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ScopedLink as Link } from '../components/navigation';
 import {
   TableScroll,
   Empty,
   ErrorState,
+  RefreshWarning,
   Loading,
   PageTitle,
   Panel,
@@ -22,7 +23,7 @@ import {
   Status,
 } from '../components/ui';
 import { ago, resourceURL, useAPI } from '../lib/api';
-import { pageRange, pagination } from '../lib/pagination';
+import { hasNextPage, pageRange, pagination, useRecoverPage } from '../lib/pagination';
 import { readPreference, writePreference } from '../lib/preferences';
 import type { Cluster, ResourcePage } from '../types';
 export function Resources({ namespace }: { namespace: string }) {
@@ -45,17 +46,7 @@ export function Resources({ namespace }: { namespace: string }) {
     phase,
   });
   const data = useAPI<ResourcePage>(`/api/v1/resources?${q}`);
-  useEffect(() => {
-    if (!data.data || data.isFetching || offset === 0 || offset < data.data.total) return;
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('offset', String(Math.max(0, Math.ceil(data.data!.total / limit) - 1) * limit));
-        return next;
-      },
-      { replace: true },
-    );
-  }, [data.data, data.isFetching, offset, limit, setParams]);
+  useRecoverPage(offset, limit, data.data?.total, data.isFetching);
   const [compact, setCompact] = useState(
     () => readPreference('timone-density', 'comfortable') === 'compact',
   );
@@ -163,10 +154,18 @@ export function Resources({ namespace }: { namespace: string }) {
         </div>
         {data.isPending ? (
           <Loading />
-        ) : data.error ? (
-          <ErrorState error={data.error} retry={() => void data.refetch()} />
+        ) : !data.data ? (
+          <ErrorState
+            error={data.error ?? new Error('No resources returned')}
+            retry={() => void data.refetch()}
+          />
         ) : (
           <>
+            <RefreshWarning
+              error={data.error}
+              updatedAt={data.dataUpdatedAt}
+              retry={() => void data.refetch()}
+            />
             <TableScroll className={`resource-table ${compact ? 'compact' : ''}`}>
               <table>
                 <thead>
@@ -241,9 +240,7 @@ export function Resources({ namespace }: { namespace: string }) {
                         <Status value={r.health} label={r.status || 'Unknown'} />
                       </td>
                       <td className="mono">{r.ready || '—'}</td>
-                      <td className={`mono ${r.restarts > 4 ? 'text-warning' : ''}`}>
-                        {r.kind === 'Pod' ? r.restarts : '—'}
-                      </td>
+                      <td className="mono">{r.kind === 'Pod' ? r.restarts : '—'}</td>
                       <td>
                         <time title={r.createdAt}>{ago(r.createdAt)}</time>
                       </td>
@@ -295,7 +292,7 @@ export function Resources({ namespace }: { namespace: string }) {
               <button
                 className="icon-button"
                 aria-label="Next page"
-                disabled={offset + limit >= data.data.total}
+                disabled={!hasNextPage(offset, limit, data.data.total)}
                 onClick={() => update('offset', String(offset + limit))}
               >
                 <ChevronRight size={16} />

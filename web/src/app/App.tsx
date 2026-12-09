@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import * as Dialog from '@radix-ui/react-dialog';
 import { SavedWorkspaceProvider, SaveCurrentView } from '../features/SavedWorkspace';
 import { Sidebar } from './Sidebar';
@@ -19,7 +20,7 @@ import { ScopedLink as Link } from '../components/navigation';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { ErrorState } from '../components/ui';
 import { WorkspaceSwitcher } from '../features/WorkspaceSwitcher';
-import { useAPI } from '../lib/api';
+import { request, useAPI } from '../lib/api';
 import { useNamespaces } from '../lib/namespaces';
 import { useLiveUpdates } from '../lib/useLiveUpdates';
 import { useMobileNavigation } from '../lib/useMobileNavigation';
@@ -38,13 +39,36 @@ export function App() {
 }
 function Shell() {
   const cluster = useAPI<Cluster>('/api/v1/cluster');
-  const namespaces = useNamespaces();
+  const scoped = cluster.data?.scope;
+  const namespaces = useNamespaces(!!cluster.data && !scoped);
   const apiConnection = useAPI<Connection>('/api/v1/connection');
   const [params, setParams] = useSearchParams();
-  const ns = params.get('namespace') ?? '';
-  const overview = useAPI<OverviewType>(
-    `/api/v1/overview?namespace=${encodeURIComponent(ns || cluster.data?.scope || '')}`,
-  );
+  const requestedNamespace = params.get('namespace') ?? '';
+  const ns = scoped || requestedNamespace;
+  useEffect(() => {
+    if (!scoped || !requestedNamespace || requestedNamespace === scoped) return;
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('namespace', scoped);
+        next.delete('offset');
+        next.delete('goffset');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [requestedNamespace, scoped, setParams]);
+  const location = useLocation();
+  const onOverview = location.pathname === '/';
+  const overviewPath = `/api/v1/overview?namespace=${encodeURIComponent(ns)}`;
+  const overview = useQuery({
+    queryKey: onOverview ? [overviewPath] : ['issue-badge', overviewPath],
+    queryFn: ({ signal }) => request<OverviewType>(overviewPath, { signal }),
+    enabled: !onOverview && !!cluster.data,
+    staleTime: 120000,
+    refetchInterval: 120000,
+    retry: 1,
+  });
   const connection = useLiveUpdates();
   const [mobile, setMobile] = useState(false);
   const closeMobile = useCallback(() => setMobile(false), []);
@@ -64,7 +88,6 @@ function Shell() {
       ),
     [setParams],
   );
-  const location = useLocation();
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -93,8 +116,7 @@ function Shell() {
     !['partial', 'unavailable'].includes(overview.data.customDiagnostics?.state)
       ? overview.data.issues.length
       : null;
-  const scoped = cluster.data?.scope;
-  const actualNS = ns || scoped || '';
+  const actualNS = ns;
   return (
     <SavedWorkspaceProvider cluster={cluster.data}>
       <div className="app-shell">
@@ -268,12 +290,12 @@ function Shell() {
             </label>
           </nav>
           <main id="main" className="main-content" tabIndex={-1}>
-            <SaveCurrentView />
             {cluster.isError ? (
               <ErrorState error={cluster.error} />
             ) : (
               <WorkspaceRoutes namespace={actualNS} cluster={cluster.data} />
             )}
+            <SaveCurrentView />
           </main>
           <footer className="workspace-footer">
             <span>

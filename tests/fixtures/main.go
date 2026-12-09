@@ -4,6 +4,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -42,11 +43,17 @@ func main() {
 		paths = append(paths, "/api/v1/search?"+values.Encode())
 	}
 	paths = append(paths, "/api/v1/resources/ServiceAccount/production/default", "/api/v1/serviceaccounts/production/default/grants?limit=25&offset=0", "/api/v1/serviceaccounts/production/default/grants?limit=25&offset=2")
+	const invalidPage = "/api/v1/resources?kind=Pod&limit=25&offset=5001"
+	paths = append(paths, "/api/v1/resources?kind=Pod&limit=25&offset=5000", invalidPage)
 	for _, path := range paths {
 		r := httptest.NewRequest("GET", "http://127.0.0.1:8080"+path, nil)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
-		if w.Code != 200 {
+		expected := http.StatusOK
+		if path == invalidPage {
+			expected = http.StatusBadRequest
+		}
+		if w.Code != expected {
 			fmt.Fprintln(os.Stderr, path, w.Code, w.Body.String())
 			os.Exit(1)
 		}

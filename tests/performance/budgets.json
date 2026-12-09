@@ -1,4 +1,8 @@
 {
+  "BenchmarkInventoryPage5000": {
+    "bytes": 210000,
+    "allocs": 14000
+  },
   "BenchmarkDiagnosticsWithRetainedHistory": {
     "bytes": 24500000,
     "allocs": 155000

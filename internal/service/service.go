@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -151,52 +152,6 @@ func (s *Service) List(ctx context.Context, q Query) (model.Page, error) {
 	}
 	return resourcePage(objects, truncated, q, model.Summarize), nil
 }
-func resourcePage(objects []model.Object, truncated bool, q Query, summarize func(model.Object) model.Resource) model.Page {
-	items := []model.Resource{}
-	for _, o := range objects {
-		r := summarize(o)
-		if q.Search != "" && !strings.Contains(strings.ToLower(r.Name+" "+r.Namespace+" "+r.Kind), strings.ToLower(q.Search)) {
-			continue
-		}
-		if q.Status != "" && q.Status != r.Health {
-			continue
-		}
-		if q.Phase != "" && q.Phase != r.Status {
-			continue
-		}
-		items = append(items, r)
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		a, b := items[i], items[j]
-		cmp := strings.Compare(a.Name, b.Name)
-		switch q.Sort {
-		case "namespace":
-			cmp = strings.Compare(a.Namespace, b.Namespace)
-		case "status":
-			cmp = strings.Compare(a.Health, b.Health)
-		case "createdAt":
-			cmp = strings.Compare(a.CreatedAt, b.CreatedAt)
-		case "restarts":
-			cmp = 0
-			if a.Restarts < b.Restarts {
-				cmp = -1
-			} else if a.Restarts > b.Restarts {
-				cmp = 1
-			}
-		}
-		if cmp == 0 {
-			cmp = strings.Compare(a.ID, b.ID)
-		}
-		if q.Desc {
-			return cmp > 0
-		}
-		return cmp < 0
-	})
-	total := len(items)
-	start := min(q.Offset, total)
-	end := min(start+q.Limit, total)
-	return model.Page{Items: items[start:end], Total: total, Limit: q.Limit, Offset: q.Offset, Truncated: truncated}
-}
 func (s *Service) Detail(ctx context.Context, kind, ns, name string) (model.Detail, error) {
 	if e := ValidateResource(kind, ns, name); e != nil {
 		return model.Detail{}, e
@@ -208,10 +163,11 @@ func (s *Service) Detail(ctx context.Context, kind, ns, name string) (model.Deta
 	if e != nil {
 		return model.Detail{}, e
 	}
+	resource := model.Summarize(o)
 	events, eventErr := s.Provider.Events(ctx, ns)
 	related := []model.Event{}
 	for _, v := range events {
-		if model.EventMatches(v, model.Summarize(o)) {
+		if model.EventMatches(v, resource) {
 			related = append(related, v)
 		}
 	}
@@ -222,7 +178,7 @@ func (s *Service) Detail(ctx context.Context, kind, ns, name string) (model.Deta
 	}
 	relatedResources, operationalWarnings := s.OperationalContext(ctx, kind, ns, name)
 	warnings = append(warnings, operationalWarnings...)
-	return model.Detail{Related: relatedResources, Resource: model.Summarize(o), Manifest: model.Sanitize(o), Events: related, Warnings: warnings, History: "Current state only. Kubernetes events may expire; no persistent resource history.", Redaction: "Secret payloads, nested annotations, ControllerRevision data, managedFields, inline GitOps configuration, HTTP probe/lifecycle header values and direct environment values are omitted or redacted. Only a mirror-Pod presence marker and validated deployment revision number survive from top-level annotations. Labels, ConfigMaps, command arguments, controller messages and logs may contain sensitive operator-provided information."}, nil
+	return model.Detail{Related: relatedResources, Resource: resource, Manifest: model.Sanitize(o), Events: related, Warnings: warnings, History: "Current state only. Kubernetes events may expire; no persistent resource history.", Redaction: "Secret payloads, nested annotations, ControllerRevision data, managedFields, inline GitOps configuration, HTTP probe/lifecycle header values and direct environment values are omitted or redacted. Only a mirror-Pod presence marker and validated deployment revision number survive from top-level annotations. Labels, ConfigMaps, command arguments, controller messages and logs may contain sensitive operator-provided information."}, nil
 }
 
 var coreKinds = []string{"HorizontalPodAutoscaler", "PodDisruptionBudget", "ResourceQuota", "LimitRange", "EndpointSlice", "Node", "Namespace", "Pod", "Deployment", "ReplicaSet", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "PersistentVolumeClaim"}
@@ -238,40 +194,52 @@ func (s *Service) Snapshot(ctx context.Context, ns string, extra ...string) (mod
 		return model.Snapshot{}, e
 	}
 	snap := model.Snapshot{Resources: []model.Resource{}, Events: []model.Event{}, Warnings: []model.Warning{}, ObservedAt: time.Now().UTC()}
-	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 4)
 	kinds := append(append([]string{}, coreKinds...), extra...)
-	for _, kind := range kinds {
-		wg.Add(1)
-		go func(kind string) {
-			defer wg.Done()
+	type collection struct {
+		resources []model.Resource
+		err       error
+		truncated bool
+	}
+	collections := make([]collection, len(kinds))
+	for i, kind := range kinds {
+		wg.Go(func() {
 			select {
 			case sem <- struct{}{}:
 			case <-ctx.Done():
 				return
 			}
 			defer func() { <-sem }()
-			objects, trunc, err := s.Provider.List(ctx, kind, ns)
-			mu.Lock()
-			defer mu.Unlock()
+			objects, truncated, err := s.Provider.List(ctx, kind, ns)
+			result := &collections[i]
+			result.err, result.truncated = err, truncated
 			if err != nil {
-				snap.Warnings = append(snap.Warnings, model.Warning{Kind: kind, Message: err.Error()})
 				return
 			}
-			if trunc {
-				snap.Warnings = append(snap.Warnings, model.Warning{Kind: kind, Message: "Collection truncated at 5000 resources; scope to a namespace"})
-			}
-			for _, o := range objects {
-				r := model.Summarize(o)
-				if kind == "Namespace" && ns != "" && r.Name != ns {
-					continue
+			result.resources = make([]model.Resource, 0, len(objects))
+			for _, object := range objects {
+				resource := model.Summarize(object)
+				if kind != "Namespace" || ns == "" || resource.Name == ns {
+					result.resources = append(result.resources, resource)
 				}
-				snap.Resources = append(snap.Resources, r)
 			}
-		}(kind)
+		})
 	}
 	wg.Wait()
+	total := 0
+	for i, result := range collections {
+		if result.err != nil {
+			snap.Warnings = append(snap.Warnings, model.Warning{Kind: kinds[i], Message: result.err.Error()})
+		} else if result.truncated {
+			snap.Warnings = append(snap.Warnings, model.Warning{Kind: kinds[i], Message: "Collection truncated at 5000 resources; scope to a namespace"})
+		}
+		total += len(result.resources)
+	}
+	snap.Resources = slices.Grow(snap.Resources, total)
+	for _, result := range collections {
+		snap.Resources = append(snap.Resources, result.resources...)
+	}
 	events, err := s.Provider.Events(ctx, ns)
 	if err != nil {
 		snap.Warnings = append(snap.Warnings, model.Warning{Kind: "Event", Message: err.Error()})

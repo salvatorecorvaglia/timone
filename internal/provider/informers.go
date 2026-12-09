@@ -27,7 +27,7 @@ type resourceStream struct {
 	objectCount     int
 	lastUsed        time.Time
 	retainedBytes   int
-	objectBytes     map[string]int
+	objectBytes     map[string]retainedObject
 }
 
 // Bounded initial lists deliberately use classic list/watch. WatchList initial
@@ -77,7 +77,7 @@ func (k *cluster) ensureStream(spec Kind, ns string, seed *unstructured.Unstruct
 	}
 	delete(k.retentionWarnings, key)
 	ctx, cancel := context.WithCancel(k.watchCtx)
-	stream := &resourceStream{cancel: cancel, state: "syncing", kind: spec.Name, namespace: ns, lastUsed: time.Now(), objectBytes: map[string]int{}}
+	stream := &resourceStream{cancel: cancel, state: "syncing", kind: spec.Name, namespace: ns, lastUsed: time.Now(), objectBytes: map[string]retainedObject{}}
 	k.streams[key] = stream
 	k.workers.Add(1)
 	k.mu.Unlock()
@@ -134,7 +134,7 @@ func (k *cluster) ensureStream(spec Kind, ns string, seed *unstructured.Unstruct
 		raw["kind"] = spec.Name
 		clean := model.Sanitize(raw)
 		data, _ := json.Marshal(clean)
-		if !k.reserveStreamObject(key, stream, objectIdentity(clean), len(data)) {
+		if !k.reserveStreamObject(key, stream, objectIdentity(clean), model.Str(clean, "metadata", "uid"), len(data)) {
 			return nil, &Error{Code: 413, Message: "Informer retention budget reached"}
 		}
 		return &unstructured.Unstructured{Object: map[string]any(clean)}, nil
@@ -187,11 +187,7 @@ func (k *cluster) ensureStream(spec Kind, ns string, seed *unstructured.Unstruct
 		namespace := ns
 		if o, ok := v.(*unstructured.Unstructured); ok {
 			namespace = o.GetNamespace()
-			k.mu.Lock()
-			id := objectIdentity(model.Object(o.Object))
-			stream.retainedBytes -= stream.objectBytes[id]
-			delete(stream.objectBytes, id)
-			k.mu.Unlock()
+			k.releaseStreamObject(stream, objectIdentity(model.Object(o.Object)), string(o.GetUID()))
 		}
 		changed(-1, namespace)
 	}})

@@ -9,7 +9,7 @@ import (
 )
 
 func (a *Server) stream(w http.ResponseWriter, r *http.Request) {
-	flusher, ok := w.(http.Flusher)
+	_, ok := w.(http.Flusher)
 	if !ok {
 		fail(w, 500, "Streaming unsupported")
 		return
@@ -22,13 +22,14 @@ func (a *Server) stream(w http.ResponseWriter, r *http.Request) {
 	defer unsubscribe()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
+	controller := http.NewResponseController(w)
 	lastRevision := a.broker.revision.Load()
 	send := func(event string, full bool) bool {
 		identity, err := a.authn.Authenticate(r)
 		if err != nil || identity.Name == "" {
 			return false
 		}
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Second))
+		_ = controller.SetWriteDeadline(time.Now().Add(5 * time.Second))
 		payload := model.Invalidation{Revision: lastRevision}
 		if event == "invalidate" {
 			payload = a.broker.Since(lastRevision)
@@ -37,8 +38,7 @@ func (a *Server) stream(w http.ResponseWriter, r *http.Request) {
 		}
 		data, _ := json.Marshal(payload)
 		_, e := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", payload.Revision, event, data)
-		flusher.Flush()
-		return e == nil
+		return e == nil && controller.Flush() == nil
 	}
 	if !send("invalidate", true) {
 		return

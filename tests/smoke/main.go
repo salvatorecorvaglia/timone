@@ -242,11 +242,21 @@ func run() (err error) {
 	check(status == 401, "revoked session replay accepted")
 	request, _ := http.NewRequestWithContext(ctx, "GET", base+"/api/v1/stream", nil)
 	request.Header.Set("Authorization", "Bearer "+token)
-	stream, err := client.Do(request)
+	streamClient := *client
+	streamClient.Timeout = 20 * time.Second
+	stream, err := streamClient.Do(request)
 	check(err == nil && stream.StatusCode == 200, "SSE connection failed")
-	line, err := bufio.NewReader(stream.Body).ReadString('\n')
-	stream.Body.Close()
+	reader := bufio.NewReader(stream.Body)
+	line, err := reader.ReadString('\n')
 	check(err == nil && strings.HasPrefix(line, "id:"), "SSE initial synchronization missing")
+	for {
+		line, err = reader.ReadString('\n')
+		if err != nil || line == "event: heartbeat\n" {
+			break
+		}
+	}
+	stream.Body.Close()
+	check(err == nil, fmt.Sprintf("SSE heartbeat missing: %v", err))
 	if tokenFile != "" {
 		_, _ = rand.Read(raw)
 		newToken := base64.RawURLEncoding.EncodeToString(raw)

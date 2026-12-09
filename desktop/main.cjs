@@ -63,14 +63,16 @@ async function configure() {
     // Finish shutdown before making the setup form interactive. The previous
     // origin is revoked immediately by stopBackend's request filter state.
     await stopBackend();
+    await window.loadFile(welcomePath);
   } finally { busy = false; }
-  await window.loadFile(welcomePath);
 }
 
 async function authenticate() {
-  if (!backend || backend.stopping) throw new Error('Choose a connection first.');
-  const value = await backend.login();
-  await desktopSession.cookies.set({ url: backend.origin, name: 'timone_session', value, httpOnly: true, secure: false, sameSite: 'strict', path: '/' });
+  const current = backend;
+  if (!current || current.stopping) throw new Error('Choose a connection first.');
+  const value = await current.login();
+  if (backend !== current || current.stopping) throw new Error('The connection changed.');
+  await desktopSession.cookies.set({ url: current.origin, name: 'timone_session', value, httpOnly: true, secure: false, sameSite: 'strict', path: '/' });
 }
 
 async function connect(input) {
@@ -156,7 +158,12 @@ async function start() {
   });
   handle('desktop:connect', true, connect);
   handle('desktop:configure', false, configure);
-  handle('desktop:reconnect', false, async () => { await authenticate(); return true; });
+  handle('desktop:reconnect', false, async () => {
+    if (busy) throw new Error('Wait for the connection to finish.');
+    busy = true;
+    try { await authenticate(); return true; }
+    finally { busy = false; }
+  });
   handle('desktop:update-state', false, () => getUpdateState());
   handle('desktop:update-check', false, () => checkForUpdate({ manual: true }));
   handle('desktop:update-install', false, () => installUpdate());

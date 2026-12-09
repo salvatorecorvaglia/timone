@@ -62,7 +62,13 @@ func (k *cluster) limitStreamLocked(key string, s *resourceStream) {
 	delete(k.cache, key)
 	s.cancel()
 }
-func (k *cluster) reserveStreamObject(key string, s *resourceStream, id string, bytes int) bool {
+
+type retainedObject struct {
+	uid   string
+	bytes int
+}
+
+func (k *cluster) reserveStreamObject(key string, s *resourceStream, id, uid string, bytes int) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.streams[key] != s || k.watchCtx == nil || k.watchCtx.Err() != nil {
@@ -72,15 +78,27 @@ func (k *cluster) reserveStreamObject(key string, s *resourceStream, id string, 
 		k.limitStreamLocked(key, s)
 		return false
 	}
-	delta := bytes - s.objectBytes[id]
+	delta := bytes - s.objectBytes[id].bytes
 	if s.retainedBytes+delta > 16<<20 || (delta > 0 && !k.reserveCacheLocked(delta)) {
 		k.limitStreamLocked(key, s)
 		return false
 	}
-	s.objectBytes[id] = bytes
+	s.objectBytes[id] = retainedObject{uid: uid, bytes: bytes}
 	s.retainedBytes += delta
 	return true
 }
+
+// A delete callback can be delivered after the watch has reserved a replacement
+// with the same name. Only release the bytes for the deleted UID.
+func (k *cluster) releaseStreamObject(s *resourceStream, id, uid string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if retained, ok := s.objectBytes[id]; ok && retained.uid == uid {
+		s.retainedBytes -= retained.bytes
+		delete(s.objectBytes, id)
+	}
+}
+
 func objectIdentity(o model.Object) string {
 	return model.ID(model.Str(o, "kind"), model.Str(o, "metadata", "namespace"), model.Str(o, "metadata", "name"))
 }

@@ -133,6 +133,8 @@ Timone reads environment variables directly. It **does not automatically load `.
 
 An authentication token is required for non-loopback listeners and all `incluster` deployments. Tokens must contain 32–512 printable ASCII characters without spaces. Browser users log in with the token; API and MCP clients can send `Authorization: Bearer <token>`. Token files support credential rotation.
 
+For shared deployments, terminate HTTPS at a reverse proxy and restrict direct access to Timone's HTTP listener to that proxy or an equivalent private network boundary. Protect the proxy-to-backend connection as well if it crosses an untrusted network. Gateway sign-in identifies users for audit logging. Kubernetes reads use the configured backend credential and its RBAC grants for every viewer.
+
 For an authenticated identity gateway, set `TIMONE_AUTH_MODE=proxy`, configure direct gateway peer CIDRs in `TIMONE_TRUSTED_PROXIES`, and set an HTTPS `TIMONE_PUBLIC_URL`. The gateway must supply `X-Forwarded-User` and the shared credential in `X-Timone-Proxy-Token`, replacing incoming client values. Proxy mode requires a token and does not accept browser token login.
 
 Timone uses the backend's Kubernetes credentials for resource access. UI authentication does not create a separate Kubernetes identity for each user. Grant that backend identity only the access appropriate for its audience. Secret payloads are redacted from responses, but granting Secret list access still permits the process to read them.
@@ -160,7 +162,7 @@ pnpm --dir desktop start
 
 On Windows, name the backend `timone.exe`. Desktop packaging is configured in [desktop/builder.cjs](desktop/builder.cjs); `pnpm --dir desktop run dist` builds the configured installers for the host platform.
 
----
+macOS builds signed ad hoc use the manual update flow. For the first upgrade from an older ad-hoc build, quit Timone and install the new release from GitHub. Automatic macOS installation requires a verified Developer ID build in a writable location.
 
 ## Contributing 🤝
 

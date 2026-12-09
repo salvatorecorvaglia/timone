@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"timone/internal/model"
@@ -163,5 +164,31 @@ func TestArchiveCollectorRunsWithoutUIAndHonorsRetentionBudget(t *testing.T) {
 	}
 	if size > a.options.MaxBytes {
 		t.Fatal("disk budget exceeded")
+	}
+}
+
+func TestArchiveConcurrentReadAndRetention(t *testing.T) {
+	s := New(provider.NewDemo())
+	if err := s.ConfigureArchive(archiveOptions(filepath.Join(t.TempDir(), "history"))); err != nil {
+		t.Fatal(err)
+	}
+	s.sampleArchive(t.Context())
+	start := time.Now().Add(-time.Hour)
+	var workers sync.WaitGroup
+	workers.Go(func() {
+		for range 10 {
+			s.sampleArchive(t.Context())
+		}
+	})
+	for range 10 {
+		history, err := s.ArchivedHistory(t.Context(), "", InvestigationWindow{Start: start, End: time.Now()})
+		if err != nil || len(history.Samples) == 0 {
+			t.Errorf("history failed during sampling and retention: samples=%d, error=%v", len(history.Samples), err)
+			break
+		}
+	}
+	workers.Wait()
+	if status := s.ArchiveStatus(); status.State != "sampling" || status.LastSample == nil {
+		t.Fatalf("collector did not publish its sample: %+v", status)
 	}
 }

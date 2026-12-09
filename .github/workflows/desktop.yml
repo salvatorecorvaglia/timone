@@ -179,6 +179,7 @@ jobs:
       - name: Test packaged application
         working-directory: desktop
         env:
+          TIMONE_TEST_EXPECT_MANUAL_UPDATE: ${{ runner.os == 'macOS' && '1' || '0' }}
           TIMONE_TEST_EXECUTABLE: ${{ matrix.executable }}
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then

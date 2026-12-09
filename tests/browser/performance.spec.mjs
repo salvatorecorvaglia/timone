@@ -23,18 +23,19 @@ test('profiles overview reads across three concurrent tabs', async ({ browser },
     const started = Date.now();
     await Promise.all(pages.map((page, i) => page.goto(['/', '/resources', '/settings'][i])));
     await Promise.all(pages.map(page => expect(page.locator('main h1')).toBeVisible()));
-    // Observe one complete 30-second fallback cycle, including initial SSE invalidation.
-    await pages[0].waitForTimeout(32000);
+    // Observe the next successful overview after a full refresh window.
+    await expect.poll(() =>
+      samples.some(sample => sample.tab === 0 && sample.status === 200 && sample.time - started >= 30000),
+    { timeout: 45000 }).toBe(true);
+    await expect(pages[0].getByRole('heading', { name: 'Cluster overview' })).toBeVisible();
     await testInfo.attach('overview-profile', {
       body: JSON.stringify({ durationMs: Date.now() - started, tabs: 3, samples }, null, 2),
       contentType: 'application/json',
     });
-    expect(samples.length).toBeGreaterThanOrEqual(3);
     expect(samples.every(sample => sample.status === 200)).toBe(true);
-    // Each tab may issue initial, initial-SSE, three demo invalidations
-    // (every ten seconds), and one periodic fallback read.
-    for (let tab = 0; tab < 3; tab++) {
-      expect(samples.filter(sample => sample.tab === tab).length).toBeLessThanOrEqual(6);
+    expect(samples.filter(sample => sample.tab === 0).length).toBeLessThanOrEqual(6);
+    for (const tab of [1, 2]) {
+      expect(samples.filter(sample => sample.tab === tab)).toHaveLength(1);
     }
   } finally {
     await context.close();

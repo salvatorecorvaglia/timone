@@ -1,3 +1,5 @@
+import { ResourceTabs } from './ResourceTabs';
+import { ResourceExports } from './ResourceExports';
 import { WorkloadLogInvestigation } from './WorkloadLogs';
 import { supportsResourceTab } from '../lib/resourceCapabilities';
 import { saveInvestigation as download } from '../lib/download';
@@ -5,18 +7,7 @@ import { ScopedLink as Link } from '../components/navigation';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Box,
-  Braces,
-  Clock3,
-  Code2,
-  FileText,
-  Layers3,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Box, Braces, Clock3, Layers3 } from 'lucide-react';
 import { stringify } from 'yaml';
 import { IncidentInvestigation, StorageDetails } from './Investigation';
 import { SchedulingDetails, RolloutDetails, NodeMaintenanceDetails } from './Operations';
@@ -94,6 +85,7 @@ function ResourceInvestigation({ custom = false }: { custom?: boolean }) {
   if (data.isPending) return <Loading />;
   if (data.error) return <ErrorState error={data.error} retry={() => void data.refetch()} />;
   const d = data.data;
+  const manifestYAML = tab === 'manifest' ? stringify(d.manifest) : '';
   const backURL = custom
     ? `/custom-resources?${new URLSearchParams({ definition, version, ...(ns ? { namespace: ns } : {}) })}`
     : `/resources?kind=${kind}${ns ? `&namespace=${encodeURIComponent(ns)}` : ''}`;
@@ -155,115 +147,22 @@ function ResourceInvestigation({ custom = false }: { custom?: boolean }) {
             </Link>
           )}
           <CopyButton text={`${kind}/${name}`} label="Copy reference" />
-          <button
-            className="button"
-            onClick={() =>
-              download(
-                'investigation.json',
-                JSON.stringify(
-                  {
-                    schemaVersion: 1,
-                    cluster: cluster.data?.name,
-                    namespaceScope: cluster.data?.scope,
-                    mode: cluster.data?.mode,
-                    exportedAt: new Date().toISOString(),
-                    detail: d,
-                  },
-                  null,
-                  2,
-                ),
-                'application/json',
-              )
-            }
-          >
-            Export JSON
-          </button>
-          <button
-            className="button"
-            onClick={() =>
-              download(
-                'investigation.md',
-                [
-                  '# Kubernetes investigation',
-                  `Cluster: ${cluster.data?.name ?? 'Unavailable'}`,
-                  `Mode: ${cluster.data?.mode ?? 'Unavailable'}`,
-                  '',
-                  `Resource: ${kind}/${ns}/${name}`,
-                  `Exported: ${new Date().toISOString()}`,
-                  '',
-                  d.history,
-                  '',
-                  d.redaction,
-                  '',
-                  '## Sanitized resource',
-                  '',
-                  '```yaml',
-                  stringify(d.manifest),
-                  '```',
-                  '',
-                  '## Events',
-                  ...d.events.map((event) => JSON.stringify(event)),
-                  '',
-                  '## Coverage warnings',
-                  ...d.warnings.map((warning) => `${warning.kind}: ${warning.message}`),
-                ].join('\n'),
-                'text/markdown',
-              )
-            }
-          >
-            Export Markdown
-          </button>
+          <ResourceExports
+            detail={d}
+            cluster={cluster.data}
+            kind={kind}
+            namespace={ns}
+            name={name}
+          />
         </div>
       </div>
-      <div className="tabs" role="tablist" aria-label="Resource sections">
-        {[
-          { id: 'summary', name: 'Overview', icon: FileText },
-          { id: 'manifest', name: custom ? 'Observed YAML' : 'Manifest', icon: Code2 },
-          { id: 'events', name: `Events (${d.events.length})`, icon: Clock3 },
-          { id: 'grants', name: 'RBAC grants', icon: ShieldCheck },
-          { id: 'network', name: 'Network paths', icon: Layers3 },
-          { id: 'batch', name: 'Executions', icon: Clock3 },
-          { id: 'efficiency', name: 'Resource efficiency', icon: Layers3 },
-          { id: 'configuration', name: 'Configuration dependencies', icon: Braces },
-          { id: 'termination', name: 'Deletion diagnostics', icon: Clock3 },
-          { id: 'incident', name: 'Incident', icon: Clock3 },
-          { id: 'scheduling', name: 'Scheduling', icon: Layers3 },
-          { id: 'maintenance', name: 'Maintenance', icon: ShieldCheck },
-          { id: 'rollout', name: 'Rollout', icon: Layers3 },
-          { id: 'storage', name: 'Storage', icon: Layers3 },
-          { id: 'logs', name: kind === 'Pod' ? 'Container logs' : 'Workload logs', icon: Terminal },
-        ]
-          .filter((t) => supportsResourceTab(kind, t.id, custom))
-          .map((t) => (
-            <button
-              role="tab"
-              aria-selected={tab === t.id}
-              tabIndex={tab === t.id ? 0 : -1}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  const buttons = Array.from(
-                    e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
-                      '[role=tab]',
-                    ),
-                  );
-                  const i = buttons.indexOf(e.currentTarget);
-                  const next =
-                    buttons[
-                      (i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length
-                    ];
-                  next.click();
-                  next.focus();
-                }
-              }}
-              key={t.id}
-              onClick={() => setParams({ ...Object.fromEntries(params), tab: t.id })}
-            >
-              <t.icon size={14} />
-              {t.name}
-            </button>
-          ))}
-      </div>
-      <div role="tabpanel">
+      <ResourceTabs
+        kind={kind}
+        custom={custom}
+        eventCount={d.events.length}
+        tab={tab}
+        onSelect={(next) => setParams({ ...Object.fromEntries(params), tab: next })}
+      >
         {!custom && tab === 'termination' && (
           <TerminationDetails kind={kind} namespace={ns} name={name} />
         )}
@@ -448,14 +347,14 @@ function ResourceInvestigation({ custom = false }: { custom?: boolean }) {
         {tab === 'manifest' && (
           <Panel
             title={custom ? 'Safe resource projection' : 'Sanitized manifest'}
-            action={<CopyButton text={stringify(d.manifest)} label="Copy YAML" />}
+            action={<CopyButton text={manifestYAML} label="Copy YAML" />}
           >
             <div className="manifest-notice">
               <Braces size={15} />
               {d.redaction}
             </div>
             <pre className="code-block" aria-label="Resource YAML">
-              <code>{stringify(d.manifest)}</code>
+              <code>{manifestYAML}</code>
             </pre>
           </Panel>
         )}
@@ -577,7 +476,7 @@ function ResourceInvestigation({ custom = false }: { custom?: boolean }) {
             )}
           </Panel>
         )}
-      </div>
+      </ResourceTabs>
       <p className="footnote">{d.history}</p>
     </>
   );

@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { ScopedLink as Link } from '../components/navigation';
 
 import { Activity, ChevronLeft, ChevronRight, Clock3, Search } from 'lucide-react';
@@ -14,7 +15,7 @@ import {
 } from '../components/ui';
 import { EventCard } from './EventCard';
 import { useFilters } from '../lib/filters';
-import { pagination } from '../lib/pagination';
+import { hasNextPage, pagination, useRecoverPage } from '../lib/pagination';
 
 function localTime(value: string) {
   const t = new Date(value);
@@ -36,7 +37,13 @@ export function Timeline({ namespace }: { namespace: string }) {
     retention: string;
   }>(`/api/v1/changes?${new URLSearchParams({ namespace, limit: '50' })}`);
   const { p, search, status, update } = useFilters();
+  const [, setParams] = useSearchParams();
   const { offset } = pagination(p);
+  const changePage = (nextOffset: number) => {
+    const next = new URLSearchParams(p);
+    next.set('offset', String(nextOffset));
+    setParams(next);
+  };
   const cluster = useAPI<Cluster>('/api/v1/cluster');
   const kind = p.get('kind') ?? '';
   const resource = p.get('resource') ?? '';
@@ -60,6 +67,7 @@ export function Timeline({ namespace }: { namespace: string }) {
     newest: string;
     retention: string;
   }>(`/api/v1/events?${q}`);
+  useRecoverPage(offset, 25, data.data?.total, data.isFetching);
   return (
     <>
       <PageTitle
@@ -218,22 +226,22 @@ export function Timeline({ namespace }: { namespace: string }) {
             </div>
             <div className="pagination">
               <span>{data.data.total} event groups · newest first</span>
-              <Link
-                className={`button ${offset === 0 ? 'disabled' : ''}`}
-                aria-disabled={offset === 0}
-                to={`?${new URLSearchParams({ ...Object.fromEntries(p), offset: String(Math.max(0, offset - 25)) })}`}
+              <button
+                className="button"
+                disabled={offset === 0}
+                onClick={() => changePage(Math.max(0, offset - 25))}
               >
                 <ChevronLeft size={14} />
                 Previous
-              </Link>
-              <Link
-                className={`button ${offset + 25 >= data.data.total ? 'disabled' : ''}`}
-                aria-disabled={offset + 25 >= data.data.total}
-                to={`?${new URLSearchParams({ ...Object.fromEntries(p), offset: String(offset + 25) })}`}
+              </button>
+              <button
+                className="button"
+                disabled={!hasNextPage(offset, 25, data.data.total)}
+                onClick={() => changePage(offset + 25)}
               >
                 Next
                 <ChevronRight size={14} />
-              </Link>
+              </button>
             </div>
           </Panel>
           <p className="footnote">{data.data.retention} Timone does not persist history.</p>

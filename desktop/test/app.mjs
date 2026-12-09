@@ -47,7 +47,13 @@ try {
     assert.deepEqual(updateBridge.keys, ['check', 'install', 'onEvent', 'openReleasePage', 'state']);
     assert.equal(updateBridge.state.ok, true);
     assert.equal(updateBridge.state.value.status, 'idle');
-    assert.ok(['manual', 'self', 'squirrel'].includes(updateBridge.state.value.mode));
+    assert.ok(['manual', 'squirrel'].includes(updateBridge.state.value.mode));
+    if (process.env.TIMONE_TEST_EXPECT_MANUAL_UPDATE === '1') {
+      await expect.poll(() => page.evaluate(async () => {
+        const { value } = await window.timoneDesktop.update.state();
+        return [value.mode, value.canInstall, value.reason];
+      })).toEqual(['manual', false, 'unsigned']);
+    }
     await page.screenshot({ path: path.join(root, 'test-results/desktop.png') });
     console.log('Packaged desktop integration passed: kubeconfig consent, startup failure, demo rejection and update bridge.');
   } else {

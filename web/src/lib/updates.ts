@@ -73,7 +73,9 @@ export function shouldInvalidate(path: string, change: Invalidation): boolean {
       ['Application', 'Kustomization', 'HelmRelease'].includes(scope.kind)
     )
       return true;
-    if (namespace && scope.namespace && namespace !== scope.namespace) return false;
+    const nodeMaintenance = route === 'nodes' && parts[5] === 'maintenance';
+    if (!nodeMaintenance && namespace && scope.namespace && namespace !== scope.namespace)
+      return false;
     if (
       route === 'resources' &&
       [
@@ -105,7 +107,7 @@ export function shouldInvalidate(path: string, change: Invalidation): boolean {
             'EndpointSlice',
           ].includes(scope.kind))
       );
-    if (route === 'nodes' && parts[5] === 'maintenance')
+    if (nodeMaintenance)
       return [
         'Pod',
         'Node',

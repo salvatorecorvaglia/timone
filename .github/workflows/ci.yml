@@ -233,7 +233,6 @@ jobs:
 
   security:
     name: Dependency security
-    if: ${{ !inputs.release }}
     needs: frontend
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -282,7 +281,6 @@ jobs:
           ARCHIVES_RESULT: ${{ needs.archives.result }}
           DESKTOP_RESULT: ${{ needs.desktop.result }}
           DESKTOP_REQUIRED: ${{ inputs.release || false }}
-          RELEASE_MODE: ${{ inputs.release || false }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           CONTAINERS_RESULT: ${{ needs.containers.result }}
@@ -294,7 +292,6 @@ jobs:
             variable="${check}_RESULT"
             result="${!variable}"
             if [[ "$check" == DESKTOP && "$DESKTOP_REQUIRED" != true && "$result" == skipped ]]; then result=success; fi
-            if [[ "$RELEASE_MODE" == true && "$result" == skipped && "$check" == SECURITY ]]; then result=success; fi
             printf '| %s | %s |\n' "$check" "$result" >> "$GITHUB_STEP_SUMMARY"
             if [ "$result" != success ]; then
               echo "::error::$check finished with result: $result"

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Reduce first-page inventory allocations by keeping only the results needed for the requested page. Preserve full match counts and stable sort order.
+- Refresh the issue count every two minutes outside the Overview page. Overview continues to refresh on live updates.
+- Keep the last successful inventory or overview visible when a background refresh fails. Show its timestamp and offer a retry.
+- Improve keyboard navigation and screen reader labels for resource tabs.
+
+### Fixed
+
+- Apply the configured namespace ceiling to Namespace inventory and direct resource reads. Correct conflicting namespace filters in shared URLs.
+- Recover when a refresh leaves the current page empty, and keep pagination controls within supported limits.
+- Prevent a desktop reconnect from applying an authenticated session after its backend has been replaced.
+- Release live-update subscriptions when a response cannot be flushed, and keep informer memory accounting correct when a resource is deleted and recreated under the same name.
+- Reduce lock contention between archive reads and retention maintenance.
+
+### Security
+
+- Require a verified Developer ID build for automatic macOS updates. Ad-hoc builds direct users to GitHub for manual updates.
+- Update desktop packaging dependencies to cross-spawn `7.1.1` and glob `14.0.6`. Require dependency security checks for releases.
+
 ## [1.3.2] - 2026-12-03
 
 ### Changed

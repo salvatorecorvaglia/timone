@@ -164,3 +164,26 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
     </button>
   );
 }
+
+export function RefreshWarning({
+  error,
+  updatedAt,
+  retry,
+}: {
+  error: Error | null;
+  updatedAt: number;
+  retry: () => void;
+}) {
+  if (!error) return null;
+  const lastUpdated = new Date(updatedAt);
+  return (
+    <div className="data-warning" role="status">
+      Showing results from{' '}
+      <time dateTime={lastUpdated.toISOString()}>{lastUpdated.toLocaleString()}</time>. Refresh
+      failed: {error.message}{' '}
+      <button className="button subtle" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}

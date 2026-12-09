@@ -50,11 +50,12 @@ func (w *accessWriter) Write(b []byte) (int, error) {
 	w.bytes += n
 	return n, err
 }
-func (w *accessWriter) Flush() {
+func (w *accessWriter) Flush() { _ = w.FlushError() }
+func (w *accessWriter) FlushError() error {
 	if w.status == 0 {
 		w.WriteHeader(200)
 	}
-	_ = http.NewResponseController(w.ResponseWriter).Flush()
+	return http.NewResponseController(w.ResponseWriter).Flush()
 }
 func (a *Server) observe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

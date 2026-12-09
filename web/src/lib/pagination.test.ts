@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { pageRange, pagination, queryInteger } from './pagination';
+import { hasNextPage, pageRange, pagination, queryInteger } from './pagination';
 import { shouldInvalidate } from './updates';
 
 it('normalizes invalid page bounds and describes only returned rows', () => {
@@ -48,4 +48,18 @@ it('distinguishes an empty readable collection from absent or partial coverage',
       'healthy',
     ),
   ).toBe('unknown');
+});
+
+it('keeps outgoing page offsets within the API bound', () => {
+  expect(hasNextPage(4975, 25, 5025)).toBe(true);
+  expect(hasNextPage(5000, 25, 6000)).toBe(false);
+  expect(hasNextPage(25, 25, 50)).toBe(false);
+});
+
+it('refreshes cross-namespace pod changes for node maintenance', () => {
+  const change = { scopes: [{ kind: 'Pod', namespace: 'staging' }] };
+  expect(shouldInvalidate('/api/v1/nodes/worker/maintenance?namespace=production', change)).toBe(
+    true,
+  );
+  expect(shouldInvalidate('/api/v1/resources?kind=Pod&namespace=production', change)).toBe(false);
 });

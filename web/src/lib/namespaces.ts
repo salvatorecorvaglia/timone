@@ -31,9 +31,10 @@ export async function loadNamespaces(signal?: AbortSignal): Promise<ResourcePage
   result.truncated = true;
   return result;
 }
-export function useNamespaces() {
+export function useNamespaces(enabled = true) {
   return useQuery({
     queryKey: ['/api/v1/namespaces'],
+    enabled,
     queryFn: ({ signal }) => loadNamespaces(signal),
     staleTime: 30000,
     refetchInterval: 60000,

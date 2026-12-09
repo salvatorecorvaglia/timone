@@ -42,6 +42,7 @@ type ArchiveStatus struct {
 	LastSample      *time.Time `json:"lastSample,omitempty"`
 }
 type ObservationArchive struct {
+	sampleMu  sync.Mutex
 	mu        sync.Mutex
 	options   ArchiveOptions
 	partition string
@@ -205,14 +206,15 @@ func (a *ObservationArchive) write(record archiveRecord) error {
 }
 func (s *Service) sampleArchive(ctx context.Context) {
 	a := s.archive
-	a.mu.Lock()
+	a.sampleMu.Lock()
+	defer a.sampleMu.Unlock()
 	if e := a.prune(time.Now()); e != nil {
+		a.mu.Lock()
 		a.status.State = "error"
 		a.status.Message = "History retention maintenance failed: " + e.Error()
 		a.mu.Unlock()
 		return
 	}
-	a.mu.Unlock()
 	release, admitted := s.TryAdmit()
 	if !admitted {
 		a.mu.Lock()
@@ -225,11 +227,11 @@ func (s *Service) sampleArchive(ctx context.Context) {
 	collectionCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	snap, e := s.Snapshot(collectionCtx, s.Provider.Namespace())
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	if e != nil {
+		a.mu.Lock()
 		a.status.State = "error"
 		a.status.Message = "History collection failed; coverage has a gap: " + e.Error()
+		a.mu.Unlock()
 		return
 	}
 	record := archiveRecord{SchemaVersion: 1, Partition: a.partition, ObservedAt: snap.ObservedAt, Changes: []Change{}, Events: []model.Event{}, Warnings: snap.Warnings}
@@ -258,7 +260,10 @@ func (s *Service) sampleArchive(ctx context.Context) {
 		record.Changes = record.Changes[len(record.Changes)-1000:]
 		record.Warnings = append(record.Warnings, model.Warning{Kind: "Changes", Message: "Persisted changes limited to 1000"})
 	}
-	if e = a.write(record); e != nil {
+	e = a.write(record)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if e != nil {
 		a.status.State = "error"
 		a.status.Message = "History storage failed: " + e.Error()
 		return
@@ -308,8 +313,6 @@ func (s *Service) ArchivedHistory(ctx context.Context, ns string, window Investi
 }
 func (s *Service) readArchive(ctx context.Context, window InvestigationWindow, allowed map[changeIdentity]bool, out ArchivedHistory) (ArchivedHistory, error) {
 	a := s.archive
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	files, e := a.files()
 	if e != nil {
 		return out, e
@@ -351,10 +354,8 @@ func (s *Service) readArchive(ctx context.Context, window InvestigationWindow, a
 		if !window.contains(record.ObservedAt) {
 			continue
 		}
-		if window.contains(record.ObservedAt) {
-			out.Samples = append(out.Samples, record.ObservedAt)
-			out.Warnings = append(out.Warnings, record.Warnings...)
-		}
+		out.Samples = append(out.Samples, record.ObservedAt)
+		out.Warnings = append(out.Warnings, record.Warnings...)
 		for _, c := range record.Changes {
 			if window.contains(c.ObservedAt) && allowed[changeIdentity{c.Resource.ID, c.UID}] {
 				changes[c.ID] = c

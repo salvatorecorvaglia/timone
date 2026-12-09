@@ -65,7 +65,7 @@ func fakeObject(kind, ns, name, rv string) *unstructured.Unstructured {
 	return &unstructured.Unstructured{Object: map[string]any{"apiVersion": "v1", "kind": kind, "metadata": map[string]any{"name": name, "namespace": ns, "uid": name, "resourceVersion": rv}, "spec": map[string]any{}, "status": map[string]any{"phase": "Running"}}}
 }
 func clientgoCluster(objects ...runtime.Object) (*cluster, *fake.FakeDynamicClient) {
-	dc := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{podsGVR: "PodList", secretsGVR: "SecretList"}, objects...)
+	dc := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{podsGVR: "PodList", secretsGVR: "SecretList", {Version: "v1", Resource: "namespaces"}: "NamespaceList"}, objects...)
 	k := newCluster("fake-client-go", "production", &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return response(200, `{"gitVersion":"v1.37.1"}`), nil })}, dc)
 	k.server = "https://kubernetes.invalid"
 	return k, dc
@@ -440,4 +440,21 @@ func TestGitOpsRedactionPrecedesCacheAndInformerStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertClean(got)
+}
+
+func TestClientGoNamespaceObjectsRespectCeiling(t *testing.T) {
+	k, client := clientgoCluster(
+		fakeObject("Namespace", "", "production", "1"),
+		fakeObject("Namespace", "", "staging", "2"),
+	)
+	items, truncated, err := k.List(t.Context(), "Namespace", "")
+	if err != nil || truncated || len(items) != 1 || model.Str(items[0], "metadata", "name") != "production" {
+		t.Fatalf("unexpected scoped inventory: %v, %v, %v", items, truncated, err)
+	}
+	if _, err := k.Get(t.Context(), "Namespace", "", "staging"); Status(err) != 403 {
+		t.Fatalf("out-of-scope Namespace returned %v", err)
+	}
+	if actions := client.Actions(); len(actions) != 1 || actions[0].(ktesting.ListAction).GetListRestrictions().Fields.String() != "metadata.name=production" {
+		t.Fatalf("unexpected Kubernetes requests: %#v", actions)
+	}
 }

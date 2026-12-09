@@ -26,10 +26,8 @@ const execFileAsync = promisify(execFile);
  *
  *  - `squirrel` — Windows, Linux AppImage, and macOS builds with a real
  *    Developer ID. electron-updater drives the platform installer.
- *  - `self`     — unsigned macOS builds. Squirrel rejects those bundles, so
- *    `mac-self-update.cjs` swaps the app in place.
- *  - `manual`   — Scoop/deb installs (the package manager owns the
- *    files) and macOS bundles this user cannot write. Timone still checks the
+ *  - `manual`   — Scoop/deb installs and macOS bundles without a verified
+ *    Developer ID signature or a writable install location. Timone checks the
  *    feed and says a version exists, but sends the user to their package
  *    manager or GitHub instead of fighting it.
  *
@@ -147,16 +145,15 @@ async function detectAutoInstallSupport() {
   if (!bundlePath) return false;
 
   try {
-    // A real Developer ID is what Squirrel checks for. An ad-hoc signature
-    // (`identity: '-'`) shows as "Signature=adhoc" and can never satisfy it.
-    // codesign writes its report to stderr, not stdout.
-    const { stdout, stderr } = await execFileAsync(
+    // Squirrel checks the candidate against the installed app's signing
+    // requirement. Verify the installed app is a valid Developer ID build first.
+    const requirement = 'anchor apple generic and identifier "io.github.salvatorecorvaglia.timone" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists';
+    await execFileAsync(
       '/usr/bin/codesign',
-      ['--display', '--verbose=2', bundlePath],
+      ['--verify', '--deep', '--strict', `-R=${requirement}`, bundlePath],
       { timeout: 10000 },
     );
-    const report = `${stdout}\n${stderr}`;
-    return /^Authority=/m.test(report) && !/^Signature=adhoc$/m.test(report);
+    return true;
   } catch {
     return false;
   }
@@ -193,7 +190,7 @@ function decideUpdateMode({
     // if the user cannot write to the install location (or the app is running
     // translocated), no automatic route can succeed.
     if (!selfInstall) return { mode: 'manual', reason: 'read-only' };
-    return { mode: autoInstall ? 'squirrel' : 'self' };
+    return autoInstall ? { mode: 'squirrel' } : { mode: 'manual', reason: 'unsigned' };
   }
 
   if (platform === 'linux') {

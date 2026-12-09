@@ -6,6 +6,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/dynamic/fake"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,5 +78,28 @@ func TestIdleInformersReleaseStores(t *testing.T) {
 	eventually(t, func() bool { k.mu.Lock(); defer k.mu.Unlock(); return s.retainedBytes == 0 && !s.healthy })
 	if len(informer.GetStore().List()) != 0 {
 		t.Fatal("retired informer retained objects")
+	}
+}
+
+func TestLateWatchDeletesPreserveReplacementRetention(t *testing.T) {
+	k, _ := clientgoCluster()
+	k.watchCtx = t.Context()
+	stream := &resourceStream{objectBytes: map[string]retainedObject{}}
+	const key = "Pod:production"
+	const id = "Pod:production:worker"
+	k.streams[key] = stream
+	for revision := 1; revision <= 100; revision++ {
+		uid := strconv.Itoa(revision)
+		if !k.reserveStreamObject(key, stream, id, uid, revision) {
+			t.Fatal("could not reserve replacement")
+		}
+		k.releaseStreamObject(stream, id, strconv.Itoa(revision-1))
+		if stream.retainedBytes != revision {
+			t.Fatalf("late delete removed replacement accounting: %d bytes", stream.retainedBytes)
+		}
+	}
+	k.releaseStreamObject(stream, id, "100")
+	if stream.retainedBytes != 0 || len(stream.objectBytes) != 0 {
+		t.Fatal("final delete did not release retained bytes")
 	}
 }

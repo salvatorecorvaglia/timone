@@ -2,12 +2,13 @@ import { ScopedLink as Link } from '../components/navigation';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import { ago, useAPI } from '../lib/api';
-import { pagination } from '../lib/pagination';
+import { hasNextPage, pagination, useRecoverPage } from '../lib/pagination';
 import type { CustomCatalog, CustomPage, CustomType } from '../types';
 import {
   TableScroll,
   Empty,
   ErrorState,
+  RefreshWarning,
   Loading,
   PageTitle,
   Panel,
@@ -115,6 +116,7 @@ function CustomCollection({ type, namespace }: { type: CustomType; namespace: st
   const data = useAPI<CustomPage>(
     `/api/v1/custom-resources/${encodeURIComponent(type.definition)}?${q}`,
   );
+  useRecoverPage(offset, limit, data.data?.total, data.isFetching);
   const presentation = data.data?.type.presentations?.[version];
   const wide = params.get('wide') === 'true';
   const columns =
@@ -225,10 +227,18 @@ function CustomCollection({ type, namespace }: { type: CustomType; namespace: st
       )}
       {data.isPending ? (
         <Loading />
-      ) : data.error ? (
-        <ErrorState error={data.error} retry={() => void data.refetch()} />
+      ) : !data.data ? (
+        <ErrorState
+          error={data.error ?? new Error('No resources returned')}
+          retry={() => void data.refetch()}
+        />
       ) : (
         <>
+          <RefreshWarning
+            error={data.error}
+            updatedAt={data.dataUpdatedAt}
+            retry={() => void data.refetch()}
+          />
           {!serverTable && (
             <p className="muted">
               Server printer cells are unavailable; showing safe summary columns.
@@ -344,7 +354,7 @@ function CustomCollection({ type, namespace }: { type: CustomType; namespace: st
             <button
               className="icon-button"
               aria-label="Next custom resource page"
-              disabled={offset + limit >= data.data.total || offset + limit > 5000}
+              disabled={!hasNextPage(offset, limit, data.data.total)}
               onClick={() => update('offset', String(offset + limit))}
             >
               <ChevronRight size={16} />

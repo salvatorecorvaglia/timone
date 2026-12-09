@@ -1,0 +1,9 @@
+{
+  "name": "@timone/glob-compat",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": {
+    "glob": "15.0.3"
+  }
+}

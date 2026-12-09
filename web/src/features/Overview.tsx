@@ -28,6 +28,7 @@ import {
   TableScroll,
   Empty,
   ErrorState,
+  RefreshWarning,
   Loading,
   PageTitle,
   Panel,
@@ -50,7 +51,13 @@ export function Overview({ namespace }: { namespace: string }) {
   const query = useAPI<OverviewData>(`/api/v1/overview?namespace=${encodeURIComponent(namespace)}`);
   const metrics = useAPI<Metrics>(`/api/v1/metrics?namespace=${encodeURIComponent(namespace)}`);
   if (query.isPending) return <Loading />;
-  if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
+  if (!query.data)
+    return (
+      <ErrorState
+        error={query.error ?? new Error('No overview returned')}
+        retry={() => void query.refetch()}
+      />
+    );
   const d = query.data;
   const critical = d.issues.filter((i) => i.severity === 'critical').length;
   const readyNodes = d.nodes.filter((n) => n.health === 'healthy').length;
@@ -86,6 +93,11 @@ export function Overview({ namespace }: { namespace: string }) {
             Refresh<span className="keyboard-hint">↻</span>
           </button>
         }
+      />
+      <RefreshWarning
+        error={query.error}
+        updatedAt={query.dataUpdatedAt}
+        retry={() => void query.refetch()}
       />
       <div className="overview-meta">
         <span>
