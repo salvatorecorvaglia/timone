@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refresh the issue count every two minutes outside the Overview page. Overview continues to refresh on live updates.
 - Keep the last successful inventory or overview visible when a background refresh fails. Show its timestamp and offer a retry.
 - Improve keyboard navigation and screen reader labels for resource tabs.
+- Update the Go MCP SDK to `1.9.1` and Kubernetes client libraries to `0.37.4`.
+- Update Electron to `45.7.0`, Playwright to `1.65.2`, Lucide to `1.89.0`, Vite to `8.4.2`, and Biome and its schema to `2.6.10`.
 
 ### Fixed
 
