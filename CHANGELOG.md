@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
 ### Changed
 
 - Reduce first-page inventory allocations by keeping only the results needed for the requested page. Preserve full match counts and stable sort order.

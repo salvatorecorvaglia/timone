@@ -9,6 +9,7 @@ on:
   workflow_call:
     inputs:
       release:
+        description: Build and verify release artifacts after branch CI has passed
         type: boolean
         default: false
 
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   workflows:
+    if: ${{ !inputs.release }}
     name: Workflow validation
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -39,6 +41,7 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes=
 
   packaging:
+    if: ${{ !inputs.release }}
     name: Packaging (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
@@ -84,18 +87,23 @@ jobs:
         run: pnpm --dir web install --frozen-lockfile
 
       - name: Generate Go fixtures once
+        if: ${{ !inputs.release }}
         run: pnpm --dir web run test:fixtures
       - name: Typecheck frontend
+        if: ${{ !inputs.release }}
         run: pnpm --dir web exec tsc --noEmit
       - name: Lint frontend
+        if: ${{ !inputs.release }}
         run: pnpm --dir web run lint
       - name: Check frontend formatting
+        if: ${{ !inputs.release }}
         run: pnpm --dir web run format:check
       - name: Test frontend with coverage
+        if: ${{ !inputs.release }}
         run: pnpm --dir web exec vitest run --coverage
 
       - name: Upload frontend coverage
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.release }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: frontend-coverage
@@ -115,8 +123,10 @@ jobs:
           retention-days: 7
 
       - name: Build browser test application
+        if: ${{ !inputs.release }}
         run: CGO_ENABLED=0 go build -trimpath -o bin/timone ./cmd/timone
       - name: Share browser test application
+        if: ${{ !inputs.release }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: browser-application
@@ -125,6 +135,7 @@ jobs:
           retention-days: 7
 
   integration:
+    if: ${{ !inputs.release }}
     name: Go tests and performance
     needs: frontend
     runs-on: ubuntu-24.04
@@ -199,6 +210,7 @@ jobs:
           retention-days: 14
 
   live-cluster:
+    if: ${{ !inputs.release }}
     name: Disposable Kubernetes acceptance
     needs: frontend
     runs-on: ubuntu-24.04
@@ -232,6 +244,7 @@ jobs:
         run: kind delete cluster --name timone-acceptance
 
   security:
+    if: ${{ !inputs.release }}
     name: Dependency security
     needs: frontend
     runs-on: ubuntu-24.04
@@ -267,7 +280,7 @@ jobs:
 
   checks:
     name: Build and test
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.release }}
     needs: [workflows, frontend, integration, packaging, security, archives, browser, desktop, live-cluster, containers]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -280,7 +293,6 @@ jobs:
           PACKAGING_RESULT: ${{ needs.packaging.result }}
           ARCHIVES_RESULT: ${{ needs.archives.result }}
           DESKTOP_RESULT: ${{ needs.desktop.result }}
-          DESKTOP_REQUIRED: ${{ inputs.release || false }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           CONTAINERS_RESULT: ${{ needs.containers.result }}
@@ -291,7 +303,7 @@ jobs:
           for check in WORKFLOWS FRONTEND INTEGRATION PACKAGING SECURITY ARCHIVES BROWSER DESKTOP LIVE CONTAINERS; do
             variable="${check}_RESULT"
             result="${!variable}"
-            if [[ "$check" == DESKTOP && "$DESKTOP_REQUIRED" != true && "$result" == skipped ]]; then result=success; fi
+            if [[ "$check" == DESKTOP && "$result" == skipped ]]; then result=success; fi
             printf '| %s | %s |\n' "$check" "$result" >> "$GITHUB_STEP_SUMMARY"
             if [ "$result" != success ]; then
               echo "::error::$check finished with result: $result"
@@ -397,6 +409,7 @@ jobs:
           retention-days: 7
 
   browser:
+    if: ${{ !inputs.release }}
     name: Browser and accessibility tests
     needs: [frontend, live-cluster]
     runs-on: ubuntu-24.04
