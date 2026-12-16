@@ -12,7 +12,10 @@ function showError(message) {
 }
 
 setup.settings().then((result) => {
-  if (!result.ok) { showError(result.error); return; }
+  if (!result.ok) {
+    showError(result.error);
+    return;
+  }
   document.querySelector('#demo').hidden = !result.value.demoEnabled;
   contextInput.value = result.value.context;
   execInput.checked = result.value.allowExecAuth;
@@ -33,14 +36,24 @@ async function connect(mode) {
   statusLabel.textContent = mode === 'demo' ? 'Starting the demo…' : 'Connecting to your cluster…';
   for (const element of form.elements) element.disabled = true;
   try {
-    const result = await setup.connect({ mode, context: contextInput.value, allowExecAuth: execInput.checked });
+    const result = await setup.connect({
+      mode,
+      context: contextInput.value,
+      allowExecAuth: execInput.checked,
+    });
     if (!result.ok) showError(result.error);
-  } catch { showError('Connection could not be opened. Please try again.'); }
-  finally {
+  } catch {
+    showError('Connection could not be opened. Please try again.');
+  } finally {
     for (const element of form.elements) element.disabled = false;
     statusLabel.textContent = '';
   }
 }
 
-form.addEventListener('submit', (event) => { event.preventDefault(); void connect('local'); });
-document.querySelector('#demo').addEventListener('click', () => { void connect('demo'); });
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void connect('local');
+});
+document.querySelector('#demo').addEventListener('click', () => {
+  void connect('demo');
+});

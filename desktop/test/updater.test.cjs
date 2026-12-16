@@ -1,10 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {
-  decideUpdateMode,
-  describeUpdateError,
-  detectPackageManager,
-} = require('../updater.cjs');
+const { decideUpdateMode, describeUpdateError, detectPackageManager } = require('../updater.cjs');
 const {
   buildApplyScript,
   getBundlePath,

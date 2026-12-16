@@ -4,8 +4,24 @@ module.exports = {
   asar: true,
   npmRebuild: false,
   directories: { output: 'dist', buildResources: 'assets' },
-  files: ['main.cjs', 'updater.cjs', 'mac-self-update.cjs', 'backend.cjs', 'settings.cjs', 'security.cjs', 'preload.cjs', 'welcome.html', 'welcome.js', 'welcome.css', 'palette.css', 'assets/icon.svg', 'assets/icon.png', 'package.json'],
+  files: [
+    'main.cjs',
+    'updater.cjs',
+    'mac-self-update.cjs',
+    'backend.cjs',
+    'settings.cjs',
+    'security.cjs',
+    'preload.cjs',
+    'welcome.html',
+    'welcome.js',
+    'welcome.css',
+    'palette.css',
+    'assets/icon.svg',
+    'assets/icon.png',
+    'package.json',
+  ],
   extraResources: [{ from: 'resources', to: '.', filter: ['timone', 'timone.exe'] }],
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder expands these placeholders.
   artifactName: 'timone-desktop_${version}_${os}_${arch}.${ext}',
   // The installed app reads its feed from GitHub, but publishing stays in the
   // release workflow: electron-builder writes latest*.yml here (even with
@@ -26,6 +42,22 @@ module.exports = {
   },
   win: { executableName: 'timone-desktop', icon: 'assets/icon.ico', target: ['nsis'] },
   nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
-  linux: { icon: 'assets/icon.png', target: ['deb', 'AppImage'], category: 'Development', maintainer: 'Salvatore Corvaglia', executableName: 'timone-desktop' },
-  deb: { depends: ['libgtk-3-0', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libgbm1', 'libasound2t64 | libasound2'] },
+  linux: {
+    icon: 'assets/icon.png',
+    target: ['deb', 'AppImage'],
+    category: 'Development',
+    maintainer: 'Salvatore Corvaglia',
+    executableName: 'timone-desktop',
+  },
+  deb: {
+    depends: [
+      'libgtk-3-0',
+      'libnss3',
+      'libxss1',
+      'libxtst6',
+      'xdg-utils',
+      'libgbm1',
+      'libasound2t64 | libasound2',
+    ],
+  },
 };

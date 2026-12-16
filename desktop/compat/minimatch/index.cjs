@@ -15,7 +15,7 @@ class LegacyMinimatch extends engine.Minimatch {
       for (const segment of row) {
         if (segment && typeof segment === 'object' && typeof segment.test === 'function') {
           segment._glob = segment.pattern;
-          segment[Symbol.match] = text => segment.test(text) ? [text] : null;
+          segment[Symbol.match] = (text) => (segment.test(text) ? [text] : null);
         }
       }
     }

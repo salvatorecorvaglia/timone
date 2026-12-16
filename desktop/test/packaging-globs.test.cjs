@@ -36,7 +36,9 @@ test('legacy glob selection and ASAR packing preserve included files and exclusi
     await fs.writeFile(path.join(source, 'main.cjs'), 'main');
     await fs.writeFile(path.join(source, 'nested', 'preload.cjs'), 'preload');
     await fs.writeFile(path.join(source, 'nested', 'ignored.txt'), 'ignored');
-    assert.deepEqual(glob.sync('**/*.cjs', { cwd: source, ignore: '**/preload.cjs' }), ['main.cjs']);
+    assert.deepEqual(glob.sync('**/*.cjs', { cwd: source, ignore: '**/preload.cjs' }), [
+      'main.cjs',
+    ]);
     const archive = path.join(directory, 'app.asar');
     await asar.createPackage(source, archive);
     assert.equal(asar.extractFile(archive, 'main.cjs').toString(), 'main');

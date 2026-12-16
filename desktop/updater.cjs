@@ -147,7 +147,8 @@ async function detectAutoInstallSupport() {
   try {
     // Squirrel checks the candidate against the installed app's signing
     // requirement. Verify the installed app is a valid Developer ID build first.
-    const requirement = 'anchor apple generic and identifier "io.github.salvatorecorvaglia.timone" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists';
+    const requirement =
+      'anchor apple generic and identifier "io.github.salvatorecorvaglia.timone" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists';
     await execFileAsync(
       '/usr/bin/codesign',
       ['--verify', '--deep', '--strict', `-R=${requirement}`, bundlePath],

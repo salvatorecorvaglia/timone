@@ -101,7 +101,10 @@ function detectSelfInstallSupport() {
   ])
     .then(() => true)
     .catch((err) => {
-      console.warn('[SelfUpdate] Bundle location is not writable; in-place update off:', err.message);
+      console.warn(
+        '[SelfUpdate] Bundle location is not writable; in-place update off:',
+        err.message,
+      );
       return false;
     });
 }
@@ -165,13 +168,18 @@ function downloadAsset(url, destPath, expectedSize, onProgress) {
     let lastReport = 0;
     let settled = false;
     let idleTimer;
-    const totalTimer = setTimeout(() => fail(new Error('Update download timed out.')), 15 * 60 * 1000);
+    const totalTimer = setTimeout(
+      () => fail(new Error('Update download timed out.')),
+      15 * 60 * 1000,
+    );
     const touch = () => {
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => fail(new Error('Update download stalled.')), 30000);
     };
-    const clearTimers = () => { clearTimeout(idleTimer); clearTimeout(totalTimer); };
-
+    const clearTimers = () => {
+      clearTimeout(idleTimer);
+      clearTimeout(totalTimer);
+    };
 
     const fail = (err) => {
       if (settled) return;

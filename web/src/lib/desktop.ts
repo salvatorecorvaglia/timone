@@ -3,11 +3,7 @@ type DesktopResult<T = undefined> = { ok: boolean; error?: string; value?: T };
 export type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
 export type UpdateMode = 'squirrel' | 'self' | 'manual';
 export type UpdateReason =
-  | 'package-manager'
-  | 'system-package'
-  | 'unsigned'
-  | 'read-only'
-  | 'development';
+  'package-manager' | 'system-package' | 'unsigned' | 'read-only' | 'development';
 
 export interface UpdateState {
   status: UpdateStatus;

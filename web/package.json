@@ -9,9 +9,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b tsconfig.build.json && vite build",
     "typecheck": "pnpm run test:fixtures && tsc --noEmit",
-    "lint": "biome lint .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
+    "lint": "cd .. && biome lint biome.json web desktop scripts tests",
+    "format": "cd .. && biome format --write biome.json web desktop scripts tests",
+    "format:check": "cd .. && biome format biome.json web desktop scripts tests",
     "test:fixtures": "go run ../tests/fixtures > src/test-fixtures.json.tmp && mv src/test-fixtures.json.tmp src/test-fixtures.json",
     "test": "pnpm run test:fixtures && vitest run",
     "test:browser": "node ../tests/browser/run.mjs",
@@ -30,7 +30,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "10.4.2",
