@@ -8,6 +8,7 @@ updates:
     directories:
       - "/web"
       - "/desktop"
+      - "/desktop/compat/glob"
       - "/desktop/compat/minimatch"
     schedule:
       interval: "weekly"
