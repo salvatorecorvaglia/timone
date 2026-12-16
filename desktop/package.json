@@ -18,7 +18,7 @@
     "dist": "electron-builder --config builder.cjs --publish never"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@resvg/resvg-js": "2.6.2",
     "electron": "45.7.0",
     "electron-builder": "26.18.0"
