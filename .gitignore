@@ -41,6 +41,10 @@ kubeconfig
 kubeconfig.*
 *.kubeconfig
 
+# Local runtime & deployment state
+/state/
+.update-state/
+
 # Python caches from validation scripts
 __pycache__/
 *.py[cod]
@@ -75,6 +79,8 @@ claude-settings.json
 .antigravitycli/
 .copilot/
 .codex/
+.agents/
+.opencode/
 .cagent/
 .cursor/
 .windsurf/
