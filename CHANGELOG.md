@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Update Go, desktop, and web dependencies, including Kubernetes client
+  libraries `0.38.0`, Electron `45.8.1`, Playwright `1.66.0`, Lucide `1.94.0`,
+  Vite `8.4.4`, and Biome `2.6.11`.
+- Move the Biome configuration to the repository root, extend formatting and
+  linting to desktop, scripts, and tests, and add weekly Dependabot checks for
+  `desktop/compat/glob`.
+
 ## [1.4.0] - 2026-12-11
 
 ### Changed
