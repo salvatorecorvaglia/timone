@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Move the Biome configuration to the repository root, extend formatting and
   linting to desktop, scripts, and tests, and add weekly Dependabot checks for
   `desktop/compat/glob`.
+- Expand `.dockerignore` to keep local secrets, runtime state, VCS history,
+  caches, build and desktop artifacts, and development tooling out of container
+  build contexts, and update `.gitignore` for local runtime state and agent
+  tooling directories.
 
 ## [1.4.0] - 2026-12-11
 
