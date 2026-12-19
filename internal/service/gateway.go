@@ -22,12 +22,6 @@ func defaultString(m map[string]any, key, fallback string) string {
 }
 
 // Reads only the authorized snapshot. Never expands the configured namespace ceiling.
-func gatewayEdges(route model.Resource, all map[string]model.Resource, warnings []model.Warning) []model.Edge {
-	edges := []model.Edge{}
-	_ = visitGatewayEdges(context.Background(), route, all, warnings, func(e model.Edge) bool { edges = append(edges, e); return true })
-	return edges
-}
-
 func visitGatewayEdges(ctx context.Context, route model.Resource, all map[string]model.Resource, warnings []model.Warning, emit func(model.Edge) bool) error {
 	appendEdge := func(source, target, relation, path string, assessment model.RoutingAssessment) bool {
 		if _, ok := all[source]; !ok {

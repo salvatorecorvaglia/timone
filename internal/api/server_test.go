@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -156,7 +155,6 @@ func TestMCPStreamableHTTPInitialize(t *testing.T) {
 type streamWriter struct {
 	header http.Header
 	writes chan string
-	once   sync.Once
 }
 
 func (w *streamWriter) Header() http.Header         { return w.header }

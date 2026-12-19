@@ -295,13 +295,6 @@ export interface StreamStatus {
   message?: string;
   lastSync?: string | null;
 }
-export interface HistoryQuery {
-  kind: string;
-  namespace?: string;
-  name: string;
-  container?: string;
-  range?: string;
-}
 export interface HistoryCapability {
   state: string;
   source: string;
