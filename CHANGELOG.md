@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add a GitHub Pages site with a walkthrough of how to investigate a failing
+  Kubernetes workload.
+
 ### Changed
 
 - Update Go, desktop, and web dependencies, including Kubernetes client
