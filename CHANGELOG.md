@@ -9,11 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Suggest downloads on the website based on the visitor’s operating system
+  and CPU architecture.
 - Add a GitHub Pages site with a walkthrough of how to investigate a failing
   Kubernetes workload.
 
 ### Changed
 
+- Require Node.js `24.15.0` or later for the web and desktop packages.
+- Remove unused indirect Go dependencies.
+- Deploy the GitHub Pages site from `site/` with GitHub Actions.
 - Update Go, desktop, and web dependencies, including Kubernetes client
   libraries `0.38.0`, Electron `45.8.1`, Playwright `1.66.0`, Lucide `1.94.0`,
   Vite `8.4.4`, and Biome `2.6.11`.
