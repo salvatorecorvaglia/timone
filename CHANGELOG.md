@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   caches, build and desktop artifacts, and development tooling out of container
   build contexts, and update `.gitignore` for local runtime state and agent
   tooling directories.
+- Rename the Docker Compose file to `compose.yaml`.
 
 ## [1.4.0] - 2026-12-11
 
