@@ -1,5 +1,5 @@
 # Reproducible scanner environment; never part of the production image.
-FROM node:24-alpine3.25 AS node
+FROM node:26-alpine3.25 AS node
 RUN npm install --global pnpm@12.23.0
 FROM golang:1.27.5-alpine3.25
 RUN apk add --no-cache libstdc++
