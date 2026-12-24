@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM node:24-alpine3.25 AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine3.25 AS frontend
 WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN npm install --global pnpm@12.23.0
