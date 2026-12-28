@@ -14,7 +14,7 @@ for (const button of buttons) {
 		const view = button.dataset.view;
 		for (const item of buttons)
 			item.setAttribute("aria-pressed", item === button);
-		frame.href = frame.firstElementChild.src = view + ".png";
+		frame.href = frame.firstElementChild.src = "../images/" + view + ".png";
 		frame.firstElementChild.alt = "Timone " + view + " — " + captions[view];
 		document.querySelector("#preview p").textContent = captions[view];
 	};

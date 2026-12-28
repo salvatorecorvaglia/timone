@@ -23,6 +23,8 @@
 
 **Timone** helps you investigate cluster health, understand resource relationships, and diagnose workload issues using your existing Kubernetes access. A Go backend serves an embedded React interface and connects to one selected cluster at a time.
 
+![Timone overview](images/overview.png)
+
 ## Features ✨
 
 - Cluster overview, resource search, namespace filters, events, and workload diagnostics.
