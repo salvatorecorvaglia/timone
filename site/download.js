@@ -5,8 +5,8 @@
   const platform = hints?.platform || navigator.platform;
   const mobile = hints?.mobile || /Android|iPhone|iPad|CrOS/.test(navigator.userAgent)
     || (platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const os = mobile ? null : /^Win/.test(platform) ? "Windows"
-    : /^Mac/.test(platform) ? "macOS" : /^Linux/.test(platform) ? "Linux" : null;
+  const os = mobile ? null : /^Win/i.test(platform) ? "Windows"
+    : /^Mac/i.test(platform) ? "macOS" : /^Linux/i.test(platform) ? "Linux" : null;
 
   async function architecture() {
     try {
