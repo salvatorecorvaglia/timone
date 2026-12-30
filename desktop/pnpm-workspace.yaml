@@ -2,7 +2,7 @@ allowBuilds:
   electron: true
   electron-winstaller: false
 minimumReleaseAgeExclude:
-  - electron@45.0.0 || 45.3.2 || 45.3.3 || 45.3.4 || 45.4.1 || 45.7.0 || 45.8.1
+  - electron@45.0.0 || 45.3.2 || 45.3.3 || 45.3.4 || 45.4.1 || 45.7.0 || 45.8.1 || 45.8.3
   - glob@15.0.17
 # Modern callers use named exports; legacy callers need a callable CJS export.
 overrides:
