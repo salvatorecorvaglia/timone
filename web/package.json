@@ -4,7 +4,7 @@
   "description": "Your control panel for Kubernetes insights and diagnostics",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b tsconfig.build.json && vite build",
