@@ -1,3 +1,4 @@
 minimumReleaseAgeExclude:
-  - glob@14.0.6 || 15.0.17
-  - minimatch@11.0.28
+  - glob@14.0.6 || 15.0.17 || 15.0.21
+  - minimatch@11.0.28 || 11.0.33
+  - '@isaacs/nonrecursive-glob-match@1.1.15'
