@@ -10,7 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Update Electron to `45.8.3` and refresh Kubernetes dependencies.
+- Update `glob` to `15.0.21`, `minimatch` to `11.0.33`, and Go dependencies,
+  including `go-yaml` `0.2.0` and `swag` `0.32.0`.
 - Update pnpm to `12.31.0` and Biome to `2.6.12`.
+- Configure Dependabot cooldowns, grouped minor and patch updates, and scoped
+  commit messages.
 
 ## [1.4.1] - 2026-12-23
 
